@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "vite",
     "build": "vite build",
+    "build:common-words": "node scripts/build-common-words.mjs",
     "generate:dailyverse-backgrounds": "node scripts/generate-dailyverse-backgrounds.mjs",
     "validate-refs": "node scripts/validate-refs.mjs",
     "check:i18n": "node scripts/check-i18n.mjs",
