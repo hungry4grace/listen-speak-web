@@ -15,13 +15,20 @@
 //   onChange — (next) => void
 //   onStart  — (value) => void. Persistence already happened.
 //   onCancel — () => void
+//
+// 「🃏 常用字」（瑞爸 2026-12-13）：選單多一個「常用字 1000」字卡遊戲——中英常用詞，先看牌再限時配對。
+// 它跟這一段課文無關（字表固定）、也沒有難度可選（程度是遊戲自己升降的），所以選它時不顯示難度；
+// 呼叫端（App.jsx）看到這個模式（lib/gameModes.js 的 WORD_CARDS_MODE）就開字卡遊戲
+// （src/WordCardsGame.jsx），不開九宮格／內容雨。
+
+import { WORD_CARDS_MODE } from './lib/gameModes.js';
 
 const MODE_KEY = 'verserain_reader_challenge_mode';
 const DIFF_KEY = 'verserain_reader_challenge_diff';
 const DEBUG_KEY = 'verseRain_debugMode';
 const READBACK_KEY = 'verseRain_noReadback';
 
-export const CHALLENGE_MODES = ['square_solo', 'rain_solo', 'voice_solo'];
+export const CHALLENGE_MODES = ['square_solo', 'rain_solo', 'voice_solo', WORD_CARDS_MODE];
 
 // Last-used settings, so opening the modal never starts from a blank slate.
 export function loadChallengeSetup() {
@@ -50,6 +57,8 @@ export default function ChallengeSetupModal({ t, subtitle, value, onChange, onSt
   if (!value) return null;
   const set = (patch) => onChange({ ...value, ...patch });
   const isVoice = value.mode === 'voice_solo';
+  // 常用字：沒有難度可選（程度由遊戲自己升降）。
+  const isCards = value.mode === WORD_CARDS_MODE;
 
   const toggle = (on, activeColor, activeBg, activeText) => ({
     display: 'flex', alignItems: 'center', gap: 8, width: '100%', padding: '0.55rem 0.7rem',
@@ -73,10 +82,11 @@ export default function ChallengeSetupModal({ t, subtitle, value, onChange, onSt
             { value: 'square_solo', icon: '🔢', label: t('九宮格', 'Square') },
             { value: 'rain_solo', icon: '🌧️', label: t('經文雨', 'Verse Rain') },
             { value: 'voice_solo', icon: '🎤', label: t('語音模式', 'Voice Mode') },
+            { value: WORD_CARDS_MODE, icon: '🃏', label: t('常用字', 'Common Words') },
           ].map((opt) => {
             const active = value.mode === opt.value;
             return (
-              <button key={opt.value} type="button" onClick={() => set({ mode: opt.value })}
+              <button key={opt.value} type="button" data-testid={`challenge-mode-${opt.value}`} onClick={() => set({ mode: opt.value })}
                 style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '0.6rem 0.85rem', borderRadius: 10, border: active ? '2px solid #16a34a' : '1px solid #e2e8f0', background: active ? '#f0fdf4' : '#f8fafc', color: active ? '#15803d' : '#334155', fontSize: '0.92rem', fontWeight: 600, cursor: 'pointer', textAlign: 'left' }}>
                 <span>{opt.icon}</span><span style={{ flex: 1 }}>{opt.label}</span>
               </button>
@@ -84,6 +94,13 @@ export default function ChallengeSetupModal({ t, subtitle, value, onChange, onSt
           })}
         </div>
 
+        {isCards ? (
+          // 常用字：說明一行（程度由遊戲自己升降，所以沒有難度列）。
+          <p data-testid="challenge-cards-note" style={{ margin: '0 0 1.2rem', color: '#475569', fontSize: '0.84rem', lineHeight: 1.5 }}>
+            {t('中英常用詞 1000，先看牌再限時配對。有簡易、中等、困難三級，一局全對就升一級。', 'The 1000 most common words, Chinese and English. Look first, then match against the clock. Three levels — a perfect round moves you up.')}
+          </p>
+        ) : (
+          <>
         <div style={{ fontSize: '0.78rem', fontWeight: 700, color: '#94a3b8', letterSpacing: '0.05em', marginBottom: '0.4rem' }}>{t('難度', 'Difficulty')}</div>
         <div style={{ display: 'flex', gap: '0.45rem', marginBottom: isVoice ? '1rem' : '1.2rem' }}>
           {[0, 1, 2, 3].map((d) => {
@@ -96,6 +113,8 @@ export default function ChallengeSetupModal({ t, subtitle, value, onChange, onSt
             );
           })}
         </div>
+          </>
+        )}
 
         {isVoice && (
           <button type="button" onClick={() => set({ noReadback: !value.noReadback })}
@@ -116,7 +135,7 @@ export default function ChallengeSetupModal({ t, subtitle, value, onChange, onSt
           onClick={() => { saveChallengeSetup(value); onStart(value); }}
           style={{ width: '100%', padding: '0.75rem', borderRadius: 12, border: 'none', background: 'linear-gradient(135deg, #22c55e, #16a34a)', color: '#fff', fontSize: '1rem', fontWeight: 700, cursor: 'pointer', boxShadow: '0 6px 16px rgba(22,163,74,0.35)' }}
         >
-          ⚡ {t('開始挑戰', 'Start Challenge')}
+          ⚡ {isCards ? t('開始遊戲', 'Start Game') : t('開始挑戰', 'Start Challenge')}
         </button>
         <button type="button" onClick={onCancel} style={{ marginTop: '0.7rem', width: '100%', background: 'transparent', border: 'none', color: '#94a3b8', cursor: 'pointer', fontSize: '0.9rem' }}>{t('取消', 'Cancel')}</button>
       </div>
