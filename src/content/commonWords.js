@@ -7,6 +7,8 @@
 
 export const COMMON_WORDS_SOURCE = {
   name: 'HSK 3.0 詞彙（第 1–3 級）',
+  nameCn: 'HSK 3.0 词汇（第 1–3 级）',
+  nameEn: 'HSK 3.0 vocabulary (levels 1–3)',
   by: 'itsyujay/hsk3-vocabulary v2026.11.7',
   license: 'CC BY 4.0',
   url: 'https://github.com/itsyujay/hsk3-vocabulary',

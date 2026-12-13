@@ -22,6 +22,7 @@ import { loadAnnotator } from './lib/annotate.js';
 import './index.css';
 import I18N_FILLINS from './i18nFillins';
 import ChallengeSetupModal, { loadChallengeSetup } from './ChallengeSetupModal';
+import { WORD_CARDS_MODE } from './lib/gameModes.js';
 import { TransformWrapper, TransformComponent } from 'react-zoom-pan-pinch';
 import { GOOGLE_CLIENT_ID, APPLE_CLIENT_ID, APPLE_REDIRECT_URI } from './oauthConfig';
 import { VAPID_PUBLIC_KEY, urlBase64ToUint8Array, isWebPushSupported, isIOSStandalone, isIOSWithoutPWA, hasNativeDailyPush, callNativeDailyPush } from './pushConfig';
@@ -33,8 +34,10 @@ import VerseVoiceRecorder from './VerseVoiceRecorder';
 //   • WorldMap → the 3D globe (three / react-globe.gl), only on the Map tab
 //   • BlindModeGame → recitation matching (pinyin-pro / opencc-js), only in blind mode
 //   • ReactQuill → the rich-text editor (react-quill-new + its CSS), only when editing a set
+//   • WordCardsGame → the 常用字 1000 card game and its word list, only when opened from the lobby / ⚡ menu
 const WorldMap = React.lazy(() => import('./WorldMap'));
 const BlindModeGame = React.lazy(() => import('./BlindModeGame'));
+const WordCardsGame = React.lazy(() => import('./WordCardsGame'));
 const ReactQuill = React.lazy(() => import('./LazyQuill'));
 
 // Temporarily hide the per-row action buttons on the Scripture Sets list
@@ -6833,6 +6836,12 @@ export default function App() {
     // initAudio() has to happen inside a real tap for iOS to grant audio —
     // the modal's Start button is that tap now, not the original button.
     initAudio();
+    // 🃏 常用字：不是這段課文的遊戲（字表固定）——直接開字卡遊戲，不動遊戲模式。
+    if (v?.mode === WORD_CARDS_MODE) {
+      setChallengeSetup(null);
+      openWordCards();
+      return;
+    }
     // Written synchronously: the start path reads these refs, so it sees the
     // chosen mode even though setState has not flushed yet.
     playModeRef.current = v.mode;
@@ -8438,6 +8447,22 @@ export default function App() {
   // instead of the lobby — they can then ‹ › to the next verse and ⚡ again.
   const readerReturnRef = useRef(null);
 
+  // 🃏 常用字 1000（先看牌、再限時配對的字卡遊戲，瑞爸 2026-12-13）：兩個入口——大廳的大按鈕、
+  // 以及每一個「⚡ 挑戰」選單裡的「常用字」。從朗讀播放器的 ⚡ 進來時，玩完按 ✕ 回到播放器
+  // （停在那一節、暫停），跟九宮格玩完回播放器一樣。
+  const [wordCardsOpen, setWordCardsOpen] = useState(false);
+  const wordCardsReturnRef = useRef(null);
+  const openWordCards = (backTo = null) => {
+    wordCardsReturnRef.current = backTo;
+    setWordCardsOpen(true);
+  };
+  const closeWordCards = () => {
+    setWordCardsOpen(false);
+    const back = wordCardsReturnRef.current;
+    wordCardsReturnRef.current = null;
+    if (back) setContinuousRainSet(back);
+  };
+
   // ─── Browser history ↔ page state (see parseRoute/routeFromState) ───
   const quitGame = () => {
     if (timerRef.current) clearInterval(timerRef.current);
@@ -8524,6 +8549,12 @@ export default function App() {
   const challengeVerseFromReader = (verse, opts = null) => {
     if (!verse) return;
     initAudio(); // synchronous, inside the tap — keeps the iOS audio blessing
+    if (opts?.mode === WORD_CARDS_MODE) {
+      // 🃏 常用字：跟這一段課文無關（字表固定）。先收掉播放器，玩完回到這裡（停在這一節、暫停）。
+      openWordCards(continuousRainSet ? { ...continuousRainSet, startVerse: verse, startPaused: true } : null);
+      setContinuousRainSet(null);
+      return;
+    }
     if (opts?.mode) setPlayMode(opts.mode);
     if (typeof opts?.difficulty === 'number') setDistractionLevel(opts.difficulty);
     if (typeof opts?.debug === 'boolean') setIsDebugMode(opts.debug);
@@ -10219,7 +10250,7 @@ const zhcnDict = {
                     聽&說
                   </div>
                   <div className="app-brand-version" style={{ fontSize: '0.65rem', color: '#94a3b8', fontWeight: 'bold', letterSpacing: '1px', marginTop: '4px', marginLeft: '2px' }}>
-                    v0.1.21
+                    v0.1.22
                   </div>
                 </div>
                 <div ref={langPickerRef} className="app-lang-control" style={{ position: 'relative' }}>
@@ -10415,6 +10446,14 @@ const zhcnDict = {
                       <Gamepad2 size={isNarrowEditor ? 46 : 72} style={{ marginBottom: isNarrowEditor ? '0.15rem' : '1rem' }} />
                       <h2 style={{ fontSize: isNarrowEditor ? '1.9rem' : '2rem', margin: 0, marginBottom: isNarrowEditor ? '0.15rem' : '0.5rem', textShadow: '0 2px 4px rgba(0,0,0,0.2)' }}>{t("多人遊戲", "Multiplayer")}</h2>
                       <p style={{ ...tileCaptionStyle() }}>{splitCaption(t("同窗同樂共背誦，你來我往比高低。", "Recite together and compete with friends in real time."))}</p>
+                    </div>
+
+                    {/* 常用字 1000（瑞爸 2026-12-13）：中英常用詞的字卡遊戲——先看牌、再限時配對。
+                        一點就玩，不用先選課文；佔滿一列（五個大按鈕排成 2＋2＋1）。 */}
+                    <div className="primary-button" data-testid="lobby-word-cards" onClick={() => openWordCards()} style={{ background: 'linear-gradient(135deg, #fbbf24, #d97706)', borderRadius: '16px', padding: isNarrowEditor ? '0.3rem 0.6rem' : '2.5rem 2rem', cursor: 'pointer', display: 'flex', flexDirection: 'column', justifyContent: 'center', alignItems: 'center', color: 'white', textAlign: 'center', gridColumn: '1 / -1' }}>
+                      <Languages size={isNarrowEditor ? 46 : 72} style={{ marginBottom: isNarrowEditor ? '0.15rem' : '1rem' }} />
+                      <h2 style={{ fontSize: isNarrowEditor ? '1.9rem' : '2rem', margin: 0, marginBottom: isNarrowEditor ? '0.15rem' : '0.5rem', textShadow: '0 2px 4px rgba(0,0,0,0.2)' }}>{t('常用字 1000', 'Top 1000 Words')}</h2>
+                      <p style={{ ...tileCaptionStyle() }}>{splitCaption(t("中英常用詞，先看牌，再限時配對。", "Common words in Chinese and English. Look first, then match the clock."))}</p>
                     </div>
                   </div>
                 </div>
@@ -13808,6 +13847,9 @@ const zhcnDict = {
                   <ul>
                     <li><span dangerouslySetInnerHTML={{ __html: t('每一段旁邊的 <strong>⚡ 挑戰</strong>：選九宮格、落字雨或語音模式，把打散的詞依序點回來，或直接開口背。', 'The <strong>⚡ Challenge</strong> next to each paragraph: choose Grid, Falling Words, or Voice mode — tap the scrambled words back into order, or simply recite.') }} /></li>
                     <li><span dangerouslySetInnerHTML={{ __html: t('每挑戰一段，「我的園子」就長出一棵樹；通關變大樹，創新高結果子。', 'Every challenge plants a tree in <strong>My Garden</strong>; clearing it grows the tree, and new high scores bear fruit.') }} /></li>
+                    {/* 常用字 1000（瑞爸 2026-12-13）：中英常用詞的字卡遊戲。 */}
+                    <li><span dangerouslySetInnerHTML={{ __html: t('大廳的 <strong>「常用字 1000」</strong>：中英最常用的 1000 個詞的字卡遊戲。先看下面攤開的牌，按「開始」才計時：上面的牌一張一張翻開，從下面點出它的配對。「⚡ 挑戰」的選單裡也選得到（🃏 常用字）。', 'The <strong>Top 1000 Words</strong> card on the home screen: a matching game with the 1000 most common words, Chinese and English. Look over the face-up cards first; the clock starts when you press Start — cards open one at a time on top, and you tap the match below. It is also in the ⚡ Challenge menu (🃏 Common Words).') }} /></li>
+                    <li><span dangerouslySetInnerHTML={{ __html: t('練習方向可以切換：看中文點英文、或聽英文點中文。程度分簡易、中等、困難，一局全對就升一級；點錯的詞下一局會再出現。', 'Switch direction any time before starting: read Chinese and tap English, or hear English and tap Chinese. There are three levels — Easy, Medium, Hard; a perfect round moves you up, and words you miss come back next round.') }} /></li>
                   </ul>
 
                   <h2 style={{ borderBottom: '2px solid #e2e8f0', paddingBottom: '0.5rem', marginTop: '2rem' }}>{t('五、建立自己的內容集', '5. Create your own collection')}</h2>
@@ -14895,6 +14937,19 @@ const zhcnDict = {
             </div>
           </div>
         )}
+        {/* 🃏 常用字 1000：字卡遊戲（從大廳的大按鈕，或「⚡ 挑戰」選單的「常用字」進來）。 */}
+        {wordCardsOpen && (
+          <React.Suspense fallback={<div style={{ position: 'fixed', inset: 0, background: '#1e1b4b' }} />}>
+            <WordCardsGame
+              version={version}
+              t={t}
+              defaultDir={uiLang === 'en' ? 'en>zh' : 'zh>en'}
+              uiLang={uiLang}
+              onExit={closeWordCards}
+            />
+          </React.Suspense>
+        )}
+
         {/* Login Account Modal */}
         {challengeSetup && (
           <ChallengeSetupModal
